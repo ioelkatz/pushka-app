@@ -532,12 +532,8 @@ class _PushkaScreenState extends ConsumerState<PushkaScreen>
       // default list only when the tenant hasn't configured one. Pre-fix this
       // ignored the tenant config entirely, so admin-web changes to the
       // designation list never showed up on the donor screen.
-      final tenantReasons =
-          ref.read(tenantConfigProvider).valueOrNull?.donationReasons ??
-          const <String>[];
-      final reasons = tenantReasons.isNotEmpty
-          ? tenantReasons
-          : tr.defaultDonationReasons;
+      // Designaciones fijas traducidas (ver S.canonicalDonationReasons).
+      final reasons = tr.defaultDonationReasons;
       // The amount controller must be disposed when the sheet closes —
       // keeping it alive in function scope without dispose() is a memory
       // leak the Flutter framework will warn about in debug. try/finally below.
@@ -836,7 +832,9 @@ class _PushkaScreenState extends ConsumerState<PushkaScreen>
       if (result == null || !mounted) return;
       final donationAmount = result['amount'] as double;
       final donationMessage = (result['message'] as String?)?.trim() ?? '';
-      final donationReason = (result['reason'] as String?)?.trim();
+      final donationReason = S.canonicalDonationReason(
+        result['reason'] as String?,
+      );
       final isMonthly = result['monthly'] == true;
 
       // Note: _isProcessing was already set at the top of _donateNow (MF2
@@ -2969,12 +2967,8 @@ class _PushkaScreenState extends ConsumerState<PushkaScreen>
   /// nothing is sent to Stripe metadata or written to Firestore.
   Future<(bool proceed, String? reason)> _resolveDonationReason() async {
     // Same tenant-first fallback as _donateNow above.
-    final tenantReasons =
-        ref.read(tenantConfigProvider).valueOrNull?.donationReasons ??
-        const <String>[];
-    final reasons = tenantReasons.isNotEmpty
-        ? tenantReasons
-        : S.of(context).defaultDonationReasons;
+    // Designaciones fijas traducidas (ver S.canonicalDonationReasons).
+      final reasons = S.of(context).defaultDonationReasons;
     final result = await showDonationReasonPicker(
       context: context,
       reasons: reasons,
@@ -2993,12 +2987,8 @@ class _PushkaScreenState extends ConsumerState<PushkaScreen>
   _showEmptyPushkaSheet({required double amount}) async {
     final tr = S.of(context);
     // Same tenant-first fallback as _donateNow above.
-    final tenantReasons =
-        ref.read(tenantConfigProvider).valueOrNull?.donationReasons ??
-        const <String>[];
-    final reasons = tenantReasons.isNotEmpty
-        ? tenantReasons
-        : tr.defaultDonationReasons;
+    // Designaciones fijas traducidas (ver S.canonicalDonationReasons).
+      final reasons = tr.defaultDonationReasons;
     final messageCtrl = TextEditingController();
     String? selectedReason = reasons.first;
     bool dedicateOn = false;

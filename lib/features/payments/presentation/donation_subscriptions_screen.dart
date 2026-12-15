@@ -519,9 +519,8 @@ class _DonationSubscriptionsScreenState
     // Tenant-configured donation destinations (e.g. "Familias necesitadas",
     // "Estudio de Torá"). Falls back to the in-app default Chabad list when
     // the tenant hasn't customized any. Empty list => skip the picker.
-    final reasons = (tenantConfig?.donationReasons.isNotEmpty ?? false)
-        ? tenantConfig!.donationReasons
-        : tr.defaultDonationReasons;
+    // Designaciones fijas traducidas (ver S.canonicalDonationReasons).
+    final reasons = tr.defaultDonationReasons;
     String? selectedReason = reasons.isNotEmpty ? reasons.first : null;
 
     Map<String, dynamic>? result;
@@ -706,7 +705,9 @@ class _DonationSubscriptionsScreenState
     if (result == null || !mounted) return;
     final donationAmount = result['amount'] as double;
     final chosenInterval = result['interval'] as String? ?? 'month';
-    final donationReason = (result['reason'] as String?)?.trim();
+    final donationReason = S.canonicalDonationReason(
+      result['reason'] as String?,
+    );
     final amountCents = amountToStripeUnits(donationAmount, currency);
     final messenger = ScaffoldMessenger.of(context);
 

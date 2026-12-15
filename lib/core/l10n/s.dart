@@ -610,6 +610,52 @@ class S {
     donationReasonTorah,
     donationReasonHolidays,
   ];
+
+  // Designaciones fijas (2026-12-15). La app SIEMPRE muestra estas 4, traducidas
+  // al idioma del usuario, e ignora tenantConfig.donationReasons: esa lista la
+  // sembró el servidor en español para todas las orgs y no tiene traducciones,
+  // así que un donante en hebreo veía "Donde más se necesite". El panel admin
+  // no se toca; el dato queda guardado pero la app no lo usa.
+  //
+  // Lo que sale de la app (Stripe metadata, Firestore) va en forma CANÓNICA en
+  // español, con los mismos textos que ya recibían las orgs, para que sus
+  // reportes no mezclen idiomas. Mismo criterio que holiday.nameEs.
+  static const List<String> canonicalDonationReasons = [
+    'Donde más se necesite',
+    'Comida para familias',
+    'Estudios de Torá',
+    'Festividades',
+  ];
+
+  static final List<List<String>> _donationReasonVariants = [
+    for (final l in supportedLocales) S(l).defaultDonationReasons,
+    canonicalDonationReasons,
+  ];
+
+  static int? _donationReasonIndex(String? reason) {
+    final r = reason?.trim();
+    if (r == null || r.isEmpty) return null;
+    for (final list in _donationReasonVariants) {
+      final i = list.indexOf(r);
+      if (i >= 0) return i;
+    }
+    return null;
+  }
+
+  /// Texto a mostrar para una designación guardada (en cualquier idioma).
+  /// Si no es una de las 4 fijas, se devuelve tal cual.
+  String? localizeDonationReason(String? reason) {
+    final i = _donationReasonIndex(reason);
+    return i == null ? reason : defaultDonationReasons[i];
+  }
+
+  /// Valor a enviar al servidor: la forma canónica en español.
+  static String? canonicalDonationReason(String? reason) {
+    final i = _donationReasonIndex(reason);
+    if (i != null) return canonicalDonationReasons[i];
+    final r = reason?.trim();
+    return (r == null || r.isEmpty) ? null : r;
+  }
   String get pushkaGoalLabel =>
       _t('META DE PUSHKA', 'PUSHKA GOAL', 'OBJECTIF DE PUSHKA', 'יעד פושקה');
   String get correctAmountLabel => _t(

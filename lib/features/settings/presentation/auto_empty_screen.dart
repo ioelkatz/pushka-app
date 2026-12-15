@@ -164,8 +164,10 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
           // an opinionated default over having to opt in to a destination.
           final savedReason = tenantState['autoEmptyDonationReason'] as String?;
           final defaults = tr.defaultDonationReasons;
-          _selectedDonationReason =
-              savedReason ?? (_frequency != 'manual' ? defaults.first : null);
+          // Lo guardado está en forma canónica (español): mostrarlo en el
+          // idioma del usuario para que coincida con una opción del picker.
+          _selectedDonationReason = tr.localizeDonationReason(savedReason) ??
+              (_frequency != 'manual' ? defaults.first : null);
         });
         if (_frequency != 'manual') _loadCards();
       });
@@ -556,12 +558,8 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
   Widget _buildDonationReasonPicker(S tr) {
     // Same tenant-first fallback used across the donation flow so admin-web
     // designation edits propagate to every picker instance.
-    final tenantReasons =
-        ref.read(tenantConfigProvider).valueOrNull?.donationReasons ??
-        const <String>[];
-    final reasons = tenantReasons.isNotEmpty
-        ? tenantReasons
-        : tr.defaultDonationReasons;
+    // Designaciones fijas traducidas (ver S.canonicalDonationReasons).
+    final reasons = tr.defaultDonationReasons;
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
@@ -1143,7 +1141,7 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
       autoEmptyPaymentMethodId: _frequency != 'manual' ? _selectedCardId : null,
       autoEmptyClearPaymentMethodId: _frequency == 'manual',
       autoEmptyDonationReason: _frequency != 'manual'
-          ? _selectedDonationReason
+          ? S.canonicalDonationReason(_selectedDonationReason)
           : null,
       autoEmptyClearDonationReason:
           _frequency == 'manual' || _selectedDonationReason == null,
@@ -1439,17 +1437,10 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
             (ref.read(tenantStateProvider).valueOrNull?['pushkaGoal'] as num?)
                 ?.toDouble();
         _topOffAmount = goal ?? _topOffAmount ?? 18;
-        // Seed the designación to the tenant's first reason so the
-        // schedule starts with a concrete destination instead of the
+        // Seed the designación to the first fixed reason so the schedule
+        // starts with a concrete destination instead of the
         // empty/Sin designación state.
-        if (_selectedDonationReason == null) {
-          final cfgReasons =
-              ref.read(tenantConfigProvider).valueOrNull?.donationReasons ??
-              const <String>[];
-          if (cfgReasons.isNotEmpty) {
-            _selectedDonationReason = cfgReasons.first;
-          }
-        }
+        _selectedDonationReason ??= S.of(context).defaultDonationReasons.first;
       }
       _amountController.text = _topOffAmount?.toStringAsFixed(0) ?? '';
     });
