@@ -13,6 +13,7 @@ import '../../../core/hive_cache.dart';
 import '../../../core/keyboard_safe_sheet.dart';
 import '../../auth/providers/auth_state_provider.dart';
 import '../../payments/stripe_service.dart';
+import 'card_brand_box.dart' show cardDisplayBrand;
 import '../../tenant/data/tenant_repository.dart';
 import '../../users/presentation/user_profile_provider.dart';
 import '../../../core/l10n/s.dart';
@@ -145,7 +146,10 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     return false;
   }
 
-  Future<void> _addCard() async {
+  /// [applePay]: guarda Apple Pay (solo iPhone, ver
+  /// StripeService.setupApplePay) en vez de abrir el formulario de tarjeta.
+  /// El resto del flujo (recarga, duplicado, predeterminada, apodo) es igual.
+  Future<void> _addCard({bool applePay = false}) async {
     if (_processing) return;
     final tr = S.of(context);
     setState(() => _processing = true);
@@ -157,10 +161,20 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     // a re-save of one they already had.
     final cardCountBefore = _cards.length;
     try {
-      await StripeService.instance.setupCard(
-        merchantDisplayName: ref.read(tenantConfigProvider).valueOrNull?.appName ?? 'Pushka',
-        sheetContext: context,
-      );
+      final merchantDisplayName =
+          ref.read(tenantConfigProvider).valueOrNull?.appName ?? 'Pushka';
+      if (applePay) {
+        await StripeService.instance.setupApplePay(
+          merchantDisplayName: merchantDisplayName,
+          currencyCode: ref.read(activeCurrencyProvider),
+          tr: tr,
+        );
+      } else {
+        await StripeService.instance.setupCard(
+          merchantDisplayName: merchantDisplayName,
+          sheetContext: context,
+        );
+      }
       if (!mounted) return;
       // Capture the reload outcome. If _loadCards fails (e.g. flaky
       // network right after the SetupIntent confirmed), _cards resets to
@@ -173,7 +187,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
       if (!mounted) return;
       if (!loadOk) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr.cardAdded)),
+          SnackBar(content: Text(applePay ? tr.applePaySaved : tr.cardAdded)),
         );
         // Round-7 regression fix: without this retry, Hive stays as the
         // pre-add snapshot and the next open of Saved Cards paints as if
@@ -189,7 +203,9 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
       final isDuplicate = _cards.length <= cardCountBefore;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isDuplicate ? tr.cardAlreadySaved : tr.cardAdded),
+          content: Text(isDuplicate
+              ? tr.cardAlreadySaved
+              : (applePay ? tr.applePaySaved : tr.cardAdded)),
         ),
       );
       // Post-add: promote the just-added card to default + prompt for an
@@ -738,6 +754,8 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
   // identity (Visa = navy, Mastercard = black, Amex = blue, etc.).
   Color _brandBg(String brand) {
     switch (brand.toLowerCase()) {
+      case 'apple_pay':
+        return const Color(0xFF000000);
       case 'visa':
         return const Color(0xFF1A1F71);
       case 'mastercard':
@@ -761,6 +779,8 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
   // inline SVG. Other brands use simplified white wordmark SVGs.
   Widget _brandLogoFor(String brand) {
     switch (brand.toLowerCase()) {
+      case 'apple_pay':
+        return const Icon(Icons.apple, color: Colors.white, size: 18);
       case 'visa':
         return SvgPicture.string(_svgVisa, width: 34, height: 22);
       case 'mastercard':
@@ -787,6 +807,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
       'jcb': 'JCB',
       'unionpay': 'UnionPay',
       'dinersclub': 'Diners',
+      'apple_pay': 'Apple Pay',
     };
     return labels[brand.toLowerCase()] ?? brand;
   }
@@ -1242,7 +1263,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                             }
                             final card = _cards[index];
                             final pmId = card['id'] as String;
-                            final brand = card['brand'] as String? ?? 'card';
+                            final brand = cardDisplayBrand(card);
                             final last4 = card['last4'] as String? ?? '••••';
                             final expMonth = (card['expMonth'] as num?)?.toInt() ?? 0;
                             final expYear = (card['expYear'] as num?)?.toInt() ?? 0;
@@ -1271,6 +1292,30 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
             // Add card: reactivated on both platforms in Stage 5.
             //   Native → flutter_stripe PaymentSheet in SetupIntent mode
             //   Web    → Stripe Elements inline via showWebCardSetupSheet
+            // iPhone: Apple Pay guardado para el vaciado automático, arriba
+            // del botón de tarjeta. Negro con el logo, como pide Apple.
+            if (StripeService.canSaveApplePay)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: SizedBox(
+                  height: 50,
+                  child: ElevatedButton.icon(
+                    onPressed: (_processing || _loading)
+                        ? null
+                        : () => _addCard(applePay: true),
+                    icon: const Icon(Icons.apple),
+                    label: Text(
+                      tr.addApplePay,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.black,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: SizedBox(

@@ -802,6 +802,108 @@ class StripeService {
     return _extractIdFromSecret(clientSecret, 'seti_');
   }
 
+  /// True cuando esta build puede guardar Apple Pay: iPhone nativo con el
+  /// merchant id configurado (los builds sin STRIPE_MERCHANT_ID, como dev,
+  /// no tienen Apple Pay).
+  static bool get canSaveApplePay =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      StripeConfig.merchantIdentifier.isNotEmpty;
+
+  /// Guarda Apple Pay como medio de pago para el vaciado automático.
+  /// Devuelve el id del SetupIntent.
+  ///
+  /// Usa la hoja nativa de Apple Pay (`confirmPlatformPaySetupIntent`) y NO
+  /// la PaymentSheet: en flutter_stripe 12.6.0 la PaymentSheet le pasa a
+  /// `configureRequestType` el diccionario `applePay` entero en vez de
+  /// `applePay["request"]`, así que el pago recurrente se ignora en silencio
+  /// (ver StripeSdkImpl+PaymentSheet.swift vs ApplePayUtils.swift:86). Sin el
+  /// pago recurrente Apple entrega un token atado al dispositivo, que rebota
+  /// cuando el usuario cambia de iPhone. Con `PaymentRequestType.recurring`
+  /// (iOS 16+) Apple entrega un merchant token (MPAN) que sobrevive a eso.
+  ///
+  /// El monto es variable (se cobra lo acumulado), así que se declara 0 y el
+  /// billingAgreement explica cómo se cobra.
+  ///
+  /// El SetupIntent es el mismo de [setupCard] (`createSetupIntent`, en la
+  /// cuenta conectada de la comunidad, usage off_session). Del lado del
+  /// servidor el Apple Pay guardado queda con allow_redisplay "limited" y no
+  /// aparece para donar en el momento (regla de Apple; ver _isApplePayPm en
+  /// functions/index.js).
+  Future<String> setupApplePay({
+    required String merchantDisplayName,
+    required String currencyCode,
+    required S tr,
+  }) async {
+    if (!canSaveApplePay) {
+      throw const StripeServiceException('apple_pay_not_available');
+    }
+    final cid = _newCorrelationId();
+    final callable = FirebaseFunctions.instance.httpsCallable('createSetupIntent');
+    HttpsCallableResult result;
+    try {
+      result = await callable.call({'correlationId': cid});
+    } on FirebaseFunctionsException catch (e, st) {
+      _recordPaymentError('setupApplePay/createSetupIntent', e, st,
+          cid: cid, extraCode: e.code);
+      rethrow;
+    } catch (e, st) {
+      _recordPaymentError('setupApplePay/createSetupIntent_unknown', e, st, cid: cid);
+      throw const StripeServiceException('network-error');
+    }
+
+    final clientSecret = result.data['clientSecret'] as String?;
+    if (clientSecret == null || clientSecret.isEmpty) {
+      throw const StripeServiceException('no-client-secret');
+    }
+    // DIRECT CHARGES: el SetupIntent vive en la cuenta conectada. Igual que
+    // en setupCard, stripeAccountId va ANTES de confirmar.
+    final connectAccountId = result.data['connectAccountId'] as String?;
+    if (connectAccountId != null && connectAccountId.isNotEmpty) {
+      Stripe.stripeAccountId = connectAccountId;
+    }
+
+    try {
+      await Stripe.instance.confirmPlatformPaySetupIntent(
+        clientSecret: clientSecret,
+        confirmParams: PlatformPayConfirmParams.applePay(
+          applePay: ApplePayParams(
+            merchantCountryCode: _platformCountryCode,
+            currencyCode: currencyCode.toUpperCase(),
+            cartItems: [
+              ApplePayCartSummaryItem.immediate(
+                label: merchantDisplayName,
+                amount: '0.00',
+                isPending: true,
+              ),
+            ],
+            request: PaymentRequestType.recurring(
+              description: tr.applePayRecurringDescription,
+              managementUrl: 'https://app.jabadencampus.com',
+              billing: RecurringCartSummaryItem(
+                label: tr.applePayRecurringLabel,
+                amount: '0.00',
+                intervalUnit: ApplePayIntervalUnit.month,
+                intervalCount: 1,
+              ),
+              billingAgreement: tr.applePayBillingAgreement,
+            ),
+          ),
+        ),
+      );
+    } on StripeException catch (e, st) {
+      final code = e.error.code;
+      if (code == FailureCode.Canceled) {
+        throw const StripeServiceException('canceled');
+      }
+      _recordPaymentError('setupApplePay/confirm', e, st,
+          cid: cid, extraCode: code.name);
+      rethrow;
+    }
+
+    return _extractIdFromSecret(clientSecret, 'seti_');
+  }
+
   /// Web-only: crea una Stripe Checkout Session server-side y redirige el
   /// browser a la URL de Stripe. El user completa el pago allí (Apple Pay web,
   /// card entry, 3DS, todo built-in) y Stripe redirige de vuelta a

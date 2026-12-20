@@ -41,8 +41,18 @@ const _svgDinersClub = '''
         font-size="16" letter-spacing="0.5">DINERS</text>
 </svg>''';
 
+/// Marca para mostrar: un Apple Pay guardado ("Agregar Apple Pay") llega
+/// del servidor con `wallet: 'apple_pay'` y la marca de la tarjeta de
+/// abajo (visa, etc.). Se muestra como Apple Pay para que el usuario lo
+/// distinga de la tarjeta fisica.
+String cardDisplayBrand(Map card) {
+  if (card['wallet'] == 'apple_pay') return 'apple_pay';
+  return (card['brand'] as String? ?? 'card').toLowerCase();
+}
+
 Color cardBrandBg(String brand) {
   switch (brand.toLowerCase()) {
+    case 'apple_pay':   return const Color(0xFF000000);
     case 'visa':        return const Color(0xFF1A1F71);
     case 'mastercard':  return const Color(0xFF111827);
     case 'amex':        return const Color(0xFF016FD0);
@@ -55,6 +65,7 @@ Color cardBrandBg(String brand) {
 
 Widget cardBrandLogo(String brand) {
   switch (brand.toLowerCase()) {
+    case 'apple_pay':   return const Icon(Icons.apple, color: Colors.white, size: 18);
     case 'visa':        return SvgPicture.string(_svgVisa,       width: 34, height: 22);
     case 'mastercard':  return SvgPicture.string(_svgMastercard, width: 24, height: 16);
     case 'amex':        return SvgPicture.string(_svgAmex,       width: 28, height: 12);
@@ -69,6 +80,7 @@ String cardBrandLabel(String brand) {
   const labels = {
     'visa': 'Visa', 'mastercard': 'Mastercard', 'amex': 'Amex',
     'discover': 'Discover', 'jcb': 'JCB', 'unionpay': 'UnionPay', 'dinersclub': 'Diners',
+    'apple_pay': 'Apple Pay',
   };
   return labels[brand.toLowerCase()] ?? brand;
 }
