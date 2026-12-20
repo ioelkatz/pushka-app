@@ -283,17 +283,22 @@ class S {
     'Dédier ce don',
     'הקדש תרומה זו',
   );
+  // Google Pay / Apple Pay solo sirven para donar en el momento: no se
+  // guardan como medio de pago para el vaciado automático (setupCard abre
+  // solo el formulario de tarjeta). El texto lo dice explícito porque la
+  // fila del wallet aparece en Métodos de pago junto a las tarjetas
+  // guardadas, y los usuarios entendían que ya quedaba guardado.
   String get walletGooglePayBody => _t(
-    'Usá tu cuenta de Google Pay para pagar. Confirmás el pago en el momento de vaciar tu Pushka.',
-    'Use your Google Pay account to pay. You confirm the payment when you empty your Pushka.',
-    'Utilisez votre compte Google Pay pour payer. Vous confirmez le paiement au moment de vider votre Pushka.',
-    'השתמש בחשבון Google Pay שלך לתשלום. אתה מאשר את התשלום בעת ריקון הפושקה.',
+    'Usa Google Pay para donar al momento: confirmas cada pago desde tu teléfono. Para el vaciado automático necesitas agregar una tarjeta.',
+    'Use Google Pay to donate on the spot: you confirm each payment on your phone. For automatic emptying you need to add a card.',
+    'Utilisez Google Pay pour donner sur le moment : vous confirmez chaque paiement sur votre téléphone. Pour le vidage automatique, vous devez ajouter une carte.',
+    'השתמש ב-Google Pay כדי לתרום במקום: אתה מאשר כל תשלום בטלפון. לריקון אוטומטי צריך להוסיף כרטיס.',
   );
   String get walletApplePayBody => _t(
-    'Usá tu cuenta de Apple Pay para pagar. Confirmás el pago en el momento de vaciar tu Pushka.',
-    'Use your Apple Pay account to pay. You confirm the payment when you empty your Pushka.',
-    'Utilisez votre compte Apple Pay pour payer. Vous confirmez le paiement au moment de vider votre Pushka.',
-    'השתמש בחשבון Apple Pay שלך לתשלום. אתה מאשר את התשלום בעת ריקון הפושקה.',
+    'Usa Apple Pay para donar al momento: confirmas cada pago con Face ID o Touch ID. Para el vaciado automático necesitas agregar una tarjeta.',
+    'Use Apple Pay to donate on the spot: you confirm each payment with Face ID or Touch ID. For automatic emptying you need to add a card.',
+    'Utilisez Apple Pay pour donner sur le moment : vous confirmez chaque paiement avec Face ID ou Touch ID. Pour le vidage automatique, vous devez ajouter une carte.',
+    'השתמש ב-Apple Pay כדי לתרום במקום: אתה מאשר כל תשלום עם Face ID או Touch ID. לריקון אוטומטי צריך להוסיף כרטיס.',
   );
   String get emptyOnce => _t('Una vez', 'One time', 'Une fois', 'פעם אחת');
   String get emptyAuto =>
