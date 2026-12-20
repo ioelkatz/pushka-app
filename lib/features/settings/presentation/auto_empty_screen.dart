@@ -632,7 +632,7 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
     }
 
     final selected = resolveSelected();
-    final brand = (selected['brand'] as String? ?? 'card').toLowerCase();
+    final brand = cardDisplayBrand(selected);
     final last4 = selected['last4'] as String? ?? '••••';
 
     return InkWell(
@@ -739,7 +739,7 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
   ) {
     final cs = Theme.of(ctx).colorScheme;
     final pmId = card['id'] as String;
-    final brand = (card['brand'] as String? ?? 'card').toLowerCase();
+    final brand = cardDisplayBrand(card);
     final last4 = card['last4'] as String? ?? '••••';
     final isSelected = pmId == selectedId;
     return InkWell(

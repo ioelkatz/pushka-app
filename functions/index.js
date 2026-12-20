@@ -42,6 +42,61 @@ const TENANT_APPNAME_TTL_MS = 5 * 60 * 1000; // 5 minutes
  * Callers use this to distinguish "the customer is genuinely gone → clear our
  * cached ID and rebuild" from a generic Stripe outage that should be retried.
  */
+/**
+ * Apple Pay guardado (desde "Agregar Apple Pay" en Metodos de pago) SOLO se
+ * puede usar para cobros que inicia el comercio (el vaciado automatico, las
+ * cuotas de una donacion recurrente). Los terminos de Apple prohiben reusarlo
+ * en un pago con el usuario presente: "Apple Pay terms forbid using a saved
+ * payment method for usage=on_session payments" (docs de Stripe, Apple Pay
+ * recurring). Por eso:
+ *   - Apple Pay guardado → allow_redisplay "limited"
+ *   - tarjetas normales  → allow_redisplay "always"
+ * y las CustomerSession de los flujos on-session filtran
+ * ["always", "unspecified"], asi PaymentSheet nunca ofrece el Apple Pay
+ * guardado para donar en el momento (el usuario usa el boton de Apple Pay
+ * normal, que genera un criptograma nuevo).
+ */
+function _isApplePayPm(pm) {
+  return pm?.card?.wallet?.type === "apple_pay";
+}
+
+function _desiredAllowRedisplay(pm) {
+  return _isApplePayPm(pm) ? "limited" : "always";
+}
+
+/**
+ * Lleva cada PaymentMethod a su allow_redisplay correcto (ver arriba).
+ * Best-effort: un update fallido se loguea y no corta el flujo que llama.
+ */
+async function _enforceSavedPmRedisplay(stripe, pms, stripeReqOpts, logCtx) {
+  const fixes = (pms || []).filter(
+    (pm) => pm.allow_redisplay !== _desiredAllowRedisplay(pm),
+  );
+  if (fixes.length === 0) return;
+  console.info("enforceSavedPmRedisplay: normalizing allow_redisplay", {
+    ...logCtx,
+    count: fixes.length,
+    applePay: fixes.filter(_isApplePayPm).length,
+  });
+  await Promise.all(fixes.map((pm) => {
+    const target = _desiredAllowRedisplay(pm);
+    return stripe.paymentMethods.update(pm.id, { allow_redisplay: target }, stripeReqOpts)
+      .then(() => { pm.allow_redisplay = target; })
+      .catch((updateErr) => {
+        console.warn("enforceSavedPmRedisplay: update failed", {
+          ...logCtx,
+          paymentMethodId: pm.id,
+          target,
+          errorMessage: updateErr?.message,
+        });
+      });
+  }));
+}
+
+// Filtro de las CustomerSession on-session: excluye "limited" (= Apple Pay
+// guardado). Ver _isApplePayPm.
+const ON_SESSION_REDISPLAY_FILTERS = ["always", "unspecified"];
+
 function _isStripeResourceMissing(e) {
   if (!e) return false;
   if (e.statusCode === 404) return true;
@@ -1512,26 +1567,13 @@ exports.createPaymentIntent = onCall(
     // attached before the field existed default to 'unspecified', producing
     // the bug "el customer tiene 2 tarjetas pero PaymentSheet muestra 1".
     // Best-effort batch update; failures don't block the PI.
-    const needsRedisplayFix = pmList.data.filter(
-      (pm) => pm.allow_redisplay !== "always",
-    );
-    if (needsRedisplayFix.length > 0) {
-      console.info("createPaymentIntent: normalizing allow_redisplay", {
-        uid: request.auth.uid,
-        customerId,
-        count: needsRedisplayFix.length,
-      });
-      await Promise.all(needsRedisplayFix.map((pm) =>
-        stripe.paymentMethods.update(pm.id, { allow_redisplay: "always" }, stripeReqOpts)
-          .catch((updateErr) => {
-            console.warn("createPaymentIntent: allow_redisplay update failed", {
-              uid: request.auth.uid,
-              paymentMethodId: pm.id,
-              errorMessage: updateErr?.message,
-            });
-          }),
-      ));
-    }
+    // Excepcion: Apple Pay guardado va a "limited" (no se puede reusar
+    // on-session, ver _isApplePayPm).
+    await _enforceSavedPmRedisplay(stripe, pmList.data, stripeReqOpts, {
+      fn: "createPaymentIntent",
+      uid: request.auth.uid,
+      customerId,
+    });
     const groups = new Map();
     for (const pm of pmList.data) {
       const fp = pm.card?.fingerprint;
@@ -1709,7 +1751,7 @@ exports.createPaymentIntent = onCall(
           payment_method_save: "enabled",
           payment_method_remove: "enabled",
           payment_method_redisplay: "enabled",
-          payment_method_allow_redisplay_filters: ["always", "limited", "unspecified"],
+          payment_method_allow_redisplay_filters: ON_SESSION_REDISPLAY_FILTERS,
         },
       },
     },
@@ -2433,7 +2475,7 @@ exports.createDonationSubscription = onCall(
                 payment_method_save: "enabled",
                 payment_method_remove: "enabled",
                 payment_method_redisplay: "enabled",
-                payment_method_allow_redisplay_filters: ["always", "limited", "unspecified"],
+                payment_method_allow_redisplay_filters: ON_SESSION_REDISPLAY_FILTERS,
               },
             },
           },
@@ -2962,6 +3004,16 @@ exports.listSavedCards = onCall(
 
     const defaultPmId = customer.invoice_settings?.default_payment_method || null;
 
+    // Apple Pay guardado → "limited", tarjetas → "always" (ver _isApplePayPm).
+    // Corre aca porque saved_cards_screen llama a listSavedCards apenas se
+    // agrega un metodo de pago, asi el Apple Pay recien guardado queda
+    // excluido de las donaciones on-session antes de que el usuario done.
+    await _enforceSavedPmRedisplay(stripe, pmList.data, stripeReqOpts, {
+      fn: "listSavedCards",
+      uid,
+      customerId,
+    });
+
     // Dedupe by Stripe's `card.fingerprint` — a stable hash of the underlying
     // card number, scoped to the platform Stripe account. Two SetupIntents
     // for the same card on the same customer create two PaymentMethod IDs
@@ -2978,9 +3030,14 @@ exports.listSavedCards = onCall(
         byFingerprint.set(`__nofp_${pm.id}`, [pm]);
         continue;
       }
-      const existing = byFingerprint.get(fp) || [];
+      // El Apple Pay guardado NO es duplicado de la tarjeta fisica aunque
+      // compartieran fingerprint: uno sirve solo para cobros automaticos y
+      // la otra para donar en el momento. Separar por wallet evita que el
+      // dedupe desvincule uno de los dos.
+      const key = _isApplePayPm(pm) ? `apple_pay:${fp}` : fp;
+      const existing = byFingerprint.get(key) || [];
       existing.push(pm);
-      byFingerprint.set(fp, existing);
+      byFingerprint.set(key, existing);
     }
 
     const keep = [];
@@ -3080,6 +3137,9 @@ exports.listSavedCards = onCall(
       // so it's atomically attached/detached with the PaymentMethod itself —
       // no separate Firestore subcollection to keep in sync.
       nickname: pm.metadata?.nickname || null,
+      // "apple_pay" cuando se guardo con "Agregar Apple Pay"; null para una
+      // tarjeta normal. El cliente lo muestra como "Apple Pay •••• 1234".
+      wallet: pm.card?.wallet?.type || null,
     }));
 
     // Round-3 audit fix: self-heal the tenantState mirror against Stripe

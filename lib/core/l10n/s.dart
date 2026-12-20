@@ -283,11 +283,11 @@ class S {
     'Dédier ce don',
     'הקדש תרומה זו',
   );
-  // Google Pay / Apple Pay solo sirven para donar en el momento: no se
-  // guardan como medio de pago para el vaciado automático (setupCard abre
-  // solo el formulario de tarjeta). El texto lo dice explícito porque la
-  // fila del wallet aparece en Métodos de pago junto a las tarjetas
-  // guardadas, y los usuarios entendían que ya quedaba guardado.
+  // La fila del wallet en Métodos de pago es informativa y aparece junto a
+  // las tarjetas guardadas; los usuarios entendían que el wallet ya quedaba
+  // guardado. El texto aclara cómo usarlo para el vaciado automático:
+  //   - Google Pay: no se puede guardar → hace falta una tarjeta.
+  //   - Apple Pay: se guarda aparte con "Agregar Apple Pay" (solo iPhone).
   String get walletGooglePayBody => _t(
     'Usa Google Pay para donar al momento: confirmas cada pago desde tu teléfono. Para el vaciado automático necesitas agregar una tarjeta.',
     'Use Google Pay to donate on the spot: you confirm each payment on your phone. For automatic emptying you need to add a card.',
@@ -295,10 +295,10 @@ class S {
     'השתמש ב-Google Pay כדי לתרום במקום: אתה מאשר כל תשלום בטלפון. לריקון אוטומטי צריך להוסיף כרטיס.',
   );
   String get walletApplePayBody => _t(
-    'Usa Apple Pay para donar al momento: confirmas cada pago con Face ID o Touch ID. Para el vaciado automático necesitas agregar una tarjeta.',
-    'Use Apple Pay to donate on the spot: you confirm each payment with Face ID or Touch ID. For automatic emptying you need to add a card.',
-    'Utilisez Apple Pay pour donner sur le moment : vous confirmez chaque paiement avec Face ID ou Touch ID. Pour le vidage automatique, vous devez ajouter une carte.',
-    'השתמש ב-Apple Pay כדי לתרום במקום: אתה מאשר כל תשלום עם Face ID או Touch ID. לריקון אוטומטי צריך להוסיף כרטיס.',
+    'Usa Apple Pay para donar al momento: confirmas cada pago con Face ID o Touch ID. Para el vaciado automático, guárdalo con «Agregar Apple Pay» o agrega una tarjeta.',
+    'Use Apple Pay to donate on the spot: you confirm each payment with Face ID or Touch ID. For automatic emptying, save it with "Add Apple Pay" or add a card.',
+    'Utilisez Apple Pay pour donner sur le moment : vous confirmez chaque paiement avec Face ID ou Touch ID. Pour le vidage automatique, enregistrez-le avec « Ajouter Apple Pay » ou ajoutez une carte.',
+    'השתמש ב-Apple Pay כדי לתרום במקום: אתה מאשר כל תשלום עם Face ID או Touch ID. לריקון אוטומטי, שמור אותו עם "הוסף Apple Pay" או הוסף כרטיס.',
   );
   String get emptyOnce => _t('Una vez', 'One time', 'Une fois', 'פעם אחת');
   String get emptyAuto =>
@@ -2729,6 +2729,34 @@ class S {
   );
   String get addCard =>
       _t('Agregar tarjeta', 'Add card', 'Ajouter une carte', 'הוסף כרטיס');
+  // Apple Pay guardado para el vaciado automatico (solo iPhone). Ver
+  // StripeService.setupApplePay.
+  String get addApplePay =>
+      _t('Agregar Apple Pay', 'Add Apple Pay', 'Ajouter Apple Pay', 'הוסף Apple Pay');
+  String get applePaySaved => _t(
+    'Apple Pay guardado para el vaciado automático',
+    'Apple Pay saved for automatic emptying',
+    'Apple Pay enregistré pour le vidage automatique',
+    'Apple Pay נשמר לריקון אוטומטי',
+  );
+  String get applePayRecurringDescription => _t(
+    'Vaciado automático de tu Pushka',
+    'Automatic emptying of your Pushka',
+    'Vidage automatique de votre Pushka',
+    'ריקון אוטומטי של הפושקה שלך',
+  );
+  String get applePayRecurringLabel => _t(
+    'Lo acumulado en tu Pushka',
+    'Your Pushka balance',
+    'Le solde de votre Pushka',
+    'היתרה בפושקה שלך',
+  );
+  String get applePayBillingAgreement => _t(
+    'Se cobra automáticamente lo que acumules en tu Pushka, con la frecuencia que elijas. Puedes desactivarlo cuando quieras desde la app.',
+    'We automatically charge what you accumulate in your Pushka, as often as you choose. You can turn it off anytime in the app.',
+    'Nous prélevons automatiquement ce que vous accumulez dans votre Pushka, à la fréquence que vous choisissez. Vous pouvez le désactiver à tout moment dans l’app.',
+    'נחייב אוטומטית את מה שתצבור בפושקה, בתדירות שתבחר. אפשר לבטל בכל עת מתוך האפליקציה.',
+  );
   String get cardDefault =>
       _t('Predeterminada', 'Default', 'Par défaut', 'ברירת מחדל');
   String get setAsDefault => _t(
