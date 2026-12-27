@@ -46,8 +46,12 @@ const _trustedHttpsHosts = <String>{
   // falta hace que el link de invitacion se rechace en silencio y el usuario
   // caiga en el navegador. Tiene que coincidir con el intent-filter de App
   // Links del AndroidManifest y con hostnameTenantMap.
+  //
+  // 2026-12-27: se saco `www.app.jabadencampus.com`. No existia en el DNS, y
+  // en el AndroidManifest un host que no resuelve tumba la verificacion de
+  // TODOS los del mismo intent-filter. Aca adentro era inofensivo, pero las
+  // dos listas tienen que coincidir.
   'app.jabadencampus.com',
-  'www.app.jabadencampus.com',
 };
 
 String? _slugFromUri(Uri uri) {
