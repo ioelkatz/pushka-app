@@ -21,7 +21,9 @@ const Map<String, String> _hostnameToTenantSlug = {
   // First production tenant. Slug verified 2026-08-07 from admin panel
   // (Organizaciones → Jabad en Campus → Slug field): `jym770`.
   'app.jabadencampus.com': 'jym770',
-  'www.app.jabadencampus.com': 'jym770',
+  // 2026-12-27: se saco `www.app.jabadencampus.com`. Nunca existio en el DNS,
+  // asi que era una entrada muerta. Se saco el mismo dia del intent-filter de
+  // Android y de los hosts confiables del deep link.
 };
 
 /// Returns the tenant slug bound to the current web hostname, or `null`
