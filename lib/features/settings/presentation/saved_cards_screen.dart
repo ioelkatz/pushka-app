@@ -1234,9 +1234,18 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                           // respective wallet actually surfaces inside
                           // PaymentSheet, so listing the wrong one would
                           // mislead the user.
+                          //
+                          // En iPhone con "Agregar Apple Pay" disponible la
+                          // fila informativa de Apple Pay se oculta: el Apple
+                          // Pay guardado ya aparece en la lista y la fila
+                          // quedaba como un Apple Pay repetido que no hace
+                          // nada (feedback de prueba en TestFlight 1.0.19).
                           final wallets = <_WalletKind>[
                             if (!kIsWeb && Platform.isAndroid) _WalletKind.googlePay,
-                            if (!kIsWeb && Platform.isIOS) _WalletKind.applePay,
+                            if (!kIsWeb &&
+                                Platform.isIOS &&
+                                !StripeService.canSaveApplePay)
+                              _WalletKind.applePay,
                           ];
                           return RefreshIndicator(
                             // silent:true so RefreshIndicator's own spinner is
