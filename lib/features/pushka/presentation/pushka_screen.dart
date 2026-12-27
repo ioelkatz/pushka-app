@@ -350,9 +350,18 @@ class _PushkaScreenState extends ConsumerState<PushkaScreen>
   /// express-checkout confirmation sheet BEFORE opening the full PaymentSheet
   /// picker. Returns null when the user has no default cached — pay() then
   /// falls through to the picker directly.
+  ///
+  /// Un Apple Pay guardado ("Agregar Apple Pay") nunca se ofrece acá: los
+  /// términos de Apple prohíben reusarlo en un pago con el usuario presente
+  /// (solo sirve para el vaciado automático). Sin pago rápido, pay() abre la
+  /// PaymentSheet, donde el Apple Pay guardado tampoco aparece y el usuario
+  /// paga con el botón de Apple Pay normal (Face ID en el momento).
   DefaultCardInfo? _readDefaultCard() {
     final ts = ref.read(tenantStateProvider).valueOrNull;
     if (ts == null) return null;
+    if (ts['stripeConnectDefaultPaymentMethodWallet'] == 'apple_pay') {
+      return null;
+    }
     final id = ts['stripeConnectDefaultPaymentMethodId'] as String?;
     final brand = ts['stripeConnectDefaultPaymentMethodBrand'] as String?;
     final last4 = ts['stripeConnectDefaultPaymentMethodLast4'] as String?;

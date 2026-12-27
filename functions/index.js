@@ -1629,6 +1629,7 @@ exports.createPaymentIntent = onCall(
         stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+        stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true }).catch(() => {});
       try {
@@ -1777,6 +1778,7 @@ exports.createPaymentIntent = onCall(
       stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
       stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
       stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+      stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true }).catch(() => {});
     try {
@@ -2311,6 +2313,7 @@ exports.createDonationSubscription = onCall(
             stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+            stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true });
         } catch (_) { /* best-effort */ }
@@ -2392,6 +2395,7 @@ exports.createDonationSubscription = onCall(
             stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+            stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true }).catch(() => {});
           try {
@@ -2845,6 +2849,7 @@ exports.createSetupIntent = onCall(
             stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+            stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true }).catch(() => {});
           try {
@@ -2979,6 +2984,7 @@ exports.listSavedCards = onCall(
           stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+          stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true }).catch(() => {});
         return { cards: [], defaultPaymentMethodId: null };
@@ -2997,6 +3003,7 @@ exports.listSavedCards = onCall(
         stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+        stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true }).catch(() => {});
       return { cards: [], defaultPaymentMethodId: null };
@@ -3150,12 +3157,20 @@ exports.listSavedCards = onCall(
     // list call on a Firestore hiccup.
     try {
       const mirrorPmId = tenantStateSnap.data()?.stripeConnectDefaultPaymentMethodId || null;
-      if (mirrorPmId !== defaultPmId) {
-        const defaultPm = defaultPmId ? keep.find((pm) => pm.id === defaultPmId) : null;
+      const defaultPm = defaultPmId ? keep.find((pm) => pm.id === defaultPmId) : null;
+      // El wallet del predeterminado tambien se espeja: un Apple Pay guardado
+      // se reescribe aunque el id coincida, para cubrir a los que lo
+      // guardaron antes de que existiera el campo (build 22 de TestFlight).
+      const mirrorWallet = tenantStateSnap.data()?.stripeConnectDefaultPaymentMethodWallet || null;
+      const desiredWallet = defaultPm?.card?.wallet?.type || null;
+      if (mirrorPmId !== defaultPmId || mirrorWallet !== desiredWallet) {
         await tenantStateRef.set({
           stripeConnectDefaultPaymentMethodId: defaultPmId || admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodLast4: defaultPm?.card?.last4 || admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodBrand: defaultPm?.card?.brand || admin.firestore.FieldValue.delete(),
+          // "apple_pay" → el cliente NO lo ofrece en el pago rapido (regla de
+          // Apple: no reusar un Apple Pay guardado on-session).
+          stripeConnectDefaultPaymentMethodWallet: desiredWallet || admin.firestore.FieldValue.delete(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true });
       }
@@ -3367,6 +3382,7 @@ exports.deletePaymentMethod = onCall(
           stripeConnectDefaultPaymentMethodId: next?.id || null,
           stripeConnectDefaultPaymentMethodLast4: next?.card?.last4 || null,
           stripeConnectDefaultPaymentMethodBrand: next?.card?.brand || null,
+          stripeConnectDefaultPaymentMethodWallet: next?.card?.wallet?.type || null,
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true }));
       }
@@ -3485,6 +3501,9 @@ exports.setDefaultPaymentMethod = onCall(
         stripeConnectDefaultPaymentMethodId: pmId,
         stripeConnectDefaultPaymentMethodLast4: pm.card?.last4 || null,
         stripeConnectDefaultPaymentMethodBrand: pm.card?.brand || null,
+        // "apple_pay" → el cliente no lo ofrece en el pago rapido (ver
+        // _isApplePayPm y pushka_screen._readDefaultCard).
+        stripeConnectDefaultPaymentMethodWallet: pm.card?.wallet?.type || null,
         _lastPmDedupePassAt: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
