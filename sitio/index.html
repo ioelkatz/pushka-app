@@ -109,15 +109,15 @@
 <script>
 (function () {
   // ==========================================================================
-  // ⚠️ CUANDO APRUEBEN LA APP EN APP STORE, PONER EL ID ACA Y NADA MAS.
-  // Sale de App Store Connect, en la URL de la ficha: .../app/id1234567890
-  // Mientras valga null, a quien entre desde un iPhone NO se le muestra un
-  // boton roto: se le explica que todavia no salio y como escribirle al Rab.
-  // Se deja null a proposito. Un placeholder que parece una URL valida es lo
-  // que rompio el apple-app-site-association de este mismo dominio durante
-  // meses sin que nadie lo viera.
+  // Id de la ficha de App Store. Verificado el 2026-12-27 contra la API
+  // publica de Apple (itunes.apple.com/lookup?bundleId=com.jabadencampus.pushka):
+  // "Jabad en Campus — Pushka", JYM Inc., publicada el 2026-12-15, 1.0.18.
+  // No es un placeholder ni un numero copiado de un correo: si algun dia hay
+  // que cambiarlo, confirmarlo con esa misma consulta. Un valor que PARECE
+  // valido es lo que rompio el apple-app-site-association de este dominio
+  // durante meses sin que nadie lo viera.
   // ==========================================================================
-  var ID_APP_STORE = null;
+  var ID_APP_STORE = '6836943643';
 
   var PLAY = 'https://play.google.com/store/apps/details?id=com.pushka.app';
   var WHATSAPP = 'https://wa.me/19732238182';
