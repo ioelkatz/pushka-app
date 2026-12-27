@@ -190,6 +190,29 @@
     + ' · <a href="https://pushka-app-ioel.web.app/terms">Términos</a></footer>';
 
   document.getElementById('hoja').innerHTML = h;
+
+  // ==========================================================================
+  // Interruptor del service worker de la PWA vieja.
+  //
+  // Borrar flutter_service_worker.js NO lo desregistra: quien haya abierto la
+  // app web alguna vez tiene un service worker instalado que sigue sirviendo
+  // la version de octubre desde su propia cache, para siempre, aunque el
+  // servidor ya no tenga esos archivos. Esto lo desregistra y le vacia la
+  // cache la primera vez que vuelve a entrar.
+  //
+  // No se puede quitar de aca "porque ya paso tiempo": un telefono que no
+  // abrio la pagina en dos anios sigue teniendolo instalado.
+  // ==========================================================================
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function (rs) {
+      rs.forEach(function (r) { r.unregister(); });
+    }).catch(function () {});
+  }
+  if (window.caches && caches.keys) {
+    caches.keys().then(function (ks) {
+      ks.forEach(function (k) { caches.delete(k); });
+    }).catch(function () {});
+  }
 })();
 </script>
 </body>
