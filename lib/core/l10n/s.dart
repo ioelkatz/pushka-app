@@ -283,22 +283,15 @@ class S {
     'Dédier ce don',
     'הקדש תרומה זו',
   );
-  // La fila del wallet en Métodos de pago es informativa y aparece junto a
-  // las tarjetas guardadas; los usuarios entendían que el wallet ya quedaba
-  // guardado. El texto aclara cómo usarlo para el vaciado automático:
-  //   - Google Pay: no se puede guardar → hace falta una tarjeta.
-  //   - Apple Pay: se guarda aparte con "Agregar Apple Pay" (solo iPhone).
-  String get walletGooglePayBody => _t(
-    'Usa Google Pay para donar al momento: confirmas cada pago desde tu teléfono. Para el vaciado automático necesitas agregar una tarjeta.',
-    'Use Google Pay to donate on the spot: you confirm each payment on your phone. For automatic emptying you need to add a card.',
-    'Utilisez Google Pay pour donner sur le moment : vous confirmez chaque paiement sur votre téléphone. Pour le vidage automatique, vous devez ajouter une carte.',
-    'השתמש ב-Google Pay כדי לתרום במקום: אתה מאשר כל תשלום בטלפון. לריקון אוטומטי צריך להוסיף כרטיס.',
-  );
+  // Fila informativa de Apple Pay en Métodos de pago. Solo aparece en
+  // iPhone cuando la build no puede guardar Apple Pay (sin merchant id);
+  // con "Agregar Apple Pay" disponible la fila se oculta. La de Google Pay
+  // se sacó: se veía como un medio de pago guardado y no lo era.
   String get walletApplePayBody => _t(
-    'Usa Apple Pay para donar al momento: confirmas cada pago con Face ID o Touch ID. Para el vaciado automático, guárdalo con «Agregar Apple Pay» o agrega una tarjeta.',
-    'Use Apple Pay to donate on the spot: you confirm each payment with Face ID or Touch ID. For automatic emptying, save it with "Add Apple Pay" or add a card.',
-    'Utilisez Apple Pay pour donner sur le moment : vous confirmez chaque paiement avec Face ID ou Touch ID. Pour le vidage automatique, enregistrez-le avec « Ajouter Apple Pay » ou ajoutez une carte.',
-    'השתמש ב-Apple Pay כדי לתרום במקום: אתה מאשר כל תשלום עם Face ID או Touch ID. לריקון אוטומטי, שמור אותו עם "הוסף Apple Pay" או הוסף כרטיס.',
+    'Usa Apple Pay para donar al momento: confirmas cada pago con Face ID o Touch ID. Para el vaciado automático necesitas agregar una tarjeta.',
+    'Use Apple Pay to donate on the spot: you confirm each payment with Face ID or Touch ID. For automatic emptying you need to add a card.',
+    'Utilisez Apple Pay pour donner sur le moment : vous confirmez chaque paiement avec Face ID ou Touch ID. Pour le vidage automatique, vous devez ajouter une carte.',
+    'השתמש ב-Apple Pay כדי לתרום במקום: אתה מאשר כל תשלום עם Face ID או Touch ID. לריקון אוטומטי צריך להוסיף כרטיס.',
   );
   String get emptyOnce => _t('Una vez', 'One time', 'Une fois', 'פעם אחת');
   String get emptyAuto =>
