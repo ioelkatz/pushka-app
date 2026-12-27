@@ -99,6 +99,15 @@ class _AutoEmptyScreenState extends ConsumerState<AutoEmptyScreen> {
           );
           _selectedCardId = defaultCard['id'] as String?;
         }
+        // Sin ningún método de pago, un vaciado automático guardado no tiene
+        // con qué cobrar: listSavedCards ya lo pasó a manual en el servidor.
+        // Reflejarlo acá, porque la pantalla lee la configuración una sola
+        // vez al abrirse y si no seguiría mostrando "semanal".
+        if (_cards.isEmpty && _savedFrequency != 'manual') {
+          _frequency = 'manual';
+          _savedFrequency = 'manual';
+          _selectedCardId = null;
+        }
       });
     } catch (_) {
       // Si falla la carga de tarjetas, el selector simplemente no aparece.

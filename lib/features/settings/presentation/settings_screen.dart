@@ -937,6 +937,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final brand = tenantState?['stripeConnectDefaultPaymentMethodBrand'] as String?;
     final last4 = tenantState?['stripeConnectDefaultPaymentMethodLast4'] as String?;
     final hasCard = brand != null && brand.isNotEmpty && last4 != null && last4.isNotEmpty;
+    // Apple Pay guardado: mostrarlo como "Apple Pay •••• 1234", igual que en
+    // Métodos de pago, en vez de la marca de la tarjeta que tiene adentro.
+    final displayBrand =
+        tenantState?['stripeConnectDefaultPaymentMethodWallet'] == 'apple_pay'
+            ? 'apple_pay'
+            : (brand ?? 'card');
 
     return InkWell(
       onTap: () => context.go('/settings/saved-cards'),
@@ -951,7 +957,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: Row(
           children: [
             if (hasCard)
-              cardBrandBox(brand)
+              cardBrandBox(displayBrand)
             else
               Container(
                 width: 40,
@@ -974,7 +980,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           color: cs.onSurface,
                         ),
                         children: [
-                          TextSpan(text: '${cardBrandLabel(brand)} '),
+                          TextSpan(text: '${cardBrandLabel(displayBrand)} '),
                           // 4 bullets (U+2022) for the card mask — already
                           // vertically centered in the system font, so we
                           // skip the WidgetSpan + Transform.translate hack

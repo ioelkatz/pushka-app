@@ -1629,6 +1629,7 @@ exports.createPaymentIntent = onCall(
         stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+        stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true }).catch(() => {});
       try {
@@ -1777,6 +1778,7 @@ exports.createPaymentIntent = onCall(
       stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
       stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
       stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+      stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true }).catch(() => {});
     try {
@@ -2311,6 +2313,7 @@ exports.createDonationSubscription = onCall(
             stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+            stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true });
         } catch (_) { /* best-effort */ }
@@ -2392,6 +2395,7 @@ exports.createDonationSubscription = onCall(
             stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+            stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true }).catch(() => {});
           try {
@@ -2845,6 +2849,7 @@ exports.createSetupIntent = onCall(
             stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
             stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+            stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true }).catch(() => {});
           try {
@@ -2979,6 +2984,7 @@ exports.listSavedCards = onCall(
           stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+          stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true }).catch(() => {});
         return { cards: [], defaultPaymentMethodId: null };
@@ -2997,6 +3003,7 @@ exports.listSavedCards = onCall(
         stripeConnectDefaultPaymentMethodId: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodLast4: admin.firestore.FieldValue.delete(),
         stripeConnectDefaultPaymentMethodBrand: admin.firestore.FieldValue.delete(),
+        stripeConnectDefaultPaymentMethodWallet: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true }).catch(() => {});
       return { cards: [], defaultPaymentMethodId: null };
@@ -3150,12 +3157,20 @@ exports.listSavedCards = onCall(
     // list call on a Firestore hiccup.
     try {
       const mirrorPmId = tenantStateSnap.data()?.stripeConnectDefaultPaymentMethodId || null;
-      if (mirrorPmId !== defaultPmId) {
-        const defaultPm = defaultPmId ? keep.find((pm) => pm.id === defaultPmId) : null;
+      const defaultPm = defaultPmId ? keep.find((pm) => pm.id === defaultPmId) : null;
+      // El wallet del predeterminado tambien se espeja: un Apple Pay guardado
+      // se reescribe aunque el id coincida, para cubrir a los que lo
+      // guardaron antes de que existiera el campo (build 22 de TestFlight).
+      const mirrorWallet = tenantStateSnap.data()?.stripeConnectDefaultPaymentMethodWallet || null;
+      const desiredWallet = defaultPm?.card?.wallet?.type || null;
+      if (mirrorPmId !== defaultPmId || mirrorWallet !== desiredWallet) {
         await tenantStateRef.set({
           stripeConnectDefaultPaymentMethodId: defaultPmId || admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodLast4: defaultPm?.card?.last4 || admin.firestore.FieldValue.delete(),
           stripeConnectDefaultPaymentMethodBrand: defaultPm?.card?.brand || admin.firestore.FieldValue.delete(),
+          // "apple_pay" → el cliente NO lo ofrece en el pago rapido (regla de
+          // Apple: no reusar un Apple Pay guardado on-session).
+          stripeConnectDefaultPaymentMethodWallet: desiredWallet || admin.firestore.FieldValue.delete(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true });
       }
@@ -3163,6 +3178,29 @@ exports.listSavedCards = onCall(
       console.warn("listSavedCards: mirror self-heal failed (non-fatal)", {
         uid, tenantId, error: String(mirrorErr?.message || mirrorErr),
       });
+    }
+
+    // Self-heal: vaciado automatico activo sin ningun metodo de pago (la
+    // tarjeta se saco desde la hoja de pago de Stripe, que no pasa por
+    // deletePaymentMethod). La pantalla del vaciado automatico llama a
+    // listSavedCards al abrirse, asi que pasa a manual en ese momento en vez
+    // de seguir mostrando "semanal" hasta que el cron lo note.
+    const freqNow = tenantStateSnap.data()?.autoEmptyFrequency || "manual";
+    if (cards.length === 0 && freqNow !== "manual") {
+      try {
+        await tenantStateRef.set({
+          autoEmptyFrequency: "manual",
+          autoEmptyNextRunAt: admin.firestore.FieldValue.delete(),
+          autoEmptyPaymentMethodId: admin.firestore.FieldValue.delete(),
+          autoEmptyTopOffEnabled: false,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        console.info("listSavedCards: no cards → auto-empty set to manual", { uid, tenantId });
+      } catch (err) {
+        console.warn("listSavedCards: failed to disable auto-empty", {
+          uid, tenantId, err: err?.message,
+        });
+      }
     }
 
     return { cards, defaultPaymentMethodId: defaultPmId };
@@ -3270,12 +3308,17 @@ exports.deletePaymentMethod = onCall(
     // eventually cancels, but the donor never realizes their recurring
     // giving stopped). Block the delete and tell them to cancel the sub
     // first from the "Mis donaciones" screen.
+    // Cuantos metodos de pago quedan despues de borrar este (null si el
+    // chequeo fallo). Se usa abajo para apagar el vaciado automatico cuando
+    // no queda ninguno.
+    let survivorCountAfterDelete = null;
     try {
       const [survivorsList, activeSubsList] = await Promise.all([
         stripe.paymentMethods.list({ customer: customerId, type: "card", limit: 100 }, stripeReqOpts),
         stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 }, stripeReqOpts),
       ]);
       const survivorCount = (survivorsList.data || []).filter((p) => p.id !== pmId).length;
+      survivorCountAfterDelete = survivorCount;
       if (survivorCount === 0) {
         const ACTIVE_SUB_STATUSES = new Set(["active", "trialing", "past_due"]);
         const activeRecurring = (activeSubsList.data || []).filter((s) =>
@@ -3339,6 +3382,7 @@ exports.deletePaymentMethod = onCall(
           stripeConnectDefaultPaymentMethodId: next?.id || null,
           stripeConnectDefaultPaymentMethodLast4: next?.card?.last4 || null,
           stripeConnectDefaultPaymentMethodBrand: next?.card?.brand || null,
+          stripeConnectDefaultPaymentMethodWallet: next?.card?.wallet?.type || null,
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true }));
       }
@@ -3381,7 +3425,31 @@ exports.deletePaymentMethod = onCall(
         uid, pmId, err: err?.message,
       }));
 
-    return { success: true, newDefault };
+    // Sin ningun metodo de pago en esta comunidad, el vaciado automatico no
+    // tiene con que cobrar: pasarlo a manual. Antes quedaba "semanal, todos
+    // los viernes" en pantalla aunque el cron despues lo salteaba
+    // (no_saved_card), y el donante creia que se le iba a cobrar. El
+    // cliente tambien lo hace (saved_cards_screen), pero esto es lo
+    // autoritativo. Best-effort: el borrado ya ocurrio.
+    let autoEmptyDisabled = false;
+    if (survivorCountAfterDelete === 0) {
+      try {
+        await tenantStateRef.set({
+          autoEmptyFrequency: "manual",
+          autoEmptyNextRunAt: admin.firestore.FieldValue.delete(),
+          autoEmptyPaymentMethodId: admin.firestore.FieldValue.delete(),
+          autoEmptyTopOffEnabled: false,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        autoEmptyDisabled = true;
+      } catch (err) {
+        console.warn("deletePaymentMethod: failed to disable auto-empty", {
+          uid, tenantId, err: err?.message,
+        });
+      }
+    }
+
+    return { success: true, newDefault, autoEmptyDisabled };
   }
 );
 
@@ -3433,6 +3501,9 @@ exports.setDefaultPaymentMethod = onCall(
         stripeConnectDefaultPaymentMethodId: pmId,
         stripeConnectDefaultPaymentMethodLast4: pm.card?.last4 || null,
         stripeConnectDefaultPaymentMethodBrand: pm.card?.brand || null,
+        // "apple_pay" → el cliente no lo ofrece en el pago rapido (ver
+        // _isApplePayPm y pushka_screen._readDefaultCard).
+        stripeConnectDefaultPaymentMethodWallet: pm.card?.wallet?.type || null,
         _lastPmDedupePassAt: admin.firestore.FieldValue.delete(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       }, { merge: true });
@@ -5699,8 +5770,18 @@ async function _runPushkaAutoEmptyTick() {
             "",
           ).trim();
           if (!customerId || !pmId) {
-            console.warn("processPushkaAutoEmpty: no_saved_card", { uid, tenantId });
-            advanceNormalOnly();
+            // Sin metodo de pago (lo borro, o lo saco desde la hoja de pago
+            // de Stripe, que no pasa por deletePaymentMethod): pasar a manual
+            // en vez de reprogramar. Si no, la app sigue mostrando "semanal"
+            // para siempre sin cobrar nunca.
+            console.warn("processPushkaAutoEmpty: no_saved_card → manual", { uid, tenantId });
+            tx.set(stateRef, {
+              autoEmptyFrequency: "manual",
+              autoEmptyNextRunAt: admin.firestore.FieldValue.delete(),
+              autoEmptyPaymentMethodId: admin.firestore.FieldValue.delete(),
+              autoEmptyTopOffEnabled: false,
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true });
             return;
           }
 

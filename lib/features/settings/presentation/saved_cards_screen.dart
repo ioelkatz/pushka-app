@@ -812,27 +812,26 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     return labels[brand.toLowerCase()] ?? brand;
   }
 
-  /// Informational row for a digital wallet (Google Pay / Apple Pay).
-  /// Wallets show automatically inside PaymentSheet at payment time, so the
-  /// row exists to tell the donor "yes, this is available too." Tapping
-  /// opens a small detail page that explains how the wallet integrates with
-  /// the donation flow + the off-session limitation for auto-empty.
-  Widget _buildWalletTile(_WalletKind kind) {
+  /// Fila informativa de Apple Pay. Solo se muestra en iPhone cuando la
+  /// build no puede guardar Apple Pay (sin merchant id, como dev): ahí
+  /// explica que Apple Pay sirve para donar al momento. Con "Agregar Apple
+  /// Pay" disponible se oculta, porque se veía como un Apple Pay repetido.
+  Widget _buildApplePayInfoTile() {
     final cs = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => _WalletInfoPage(kind: kind)),
+        MaterialPageRoute(builder: (_) => const _ApplePayInfoPage()),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            _walletBadge(kind),
+            _applePayBadge(),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                kind == _WalletKind.applePay ? 'Apple Pay' : 'Google Pay',
+                'Apple Pay',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -847,12 +846,12 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
     );
   }
 
-  static Widget _walletBadge(_WalletKind kind) {
+  static Widget _applePayBadge() {
     return Container(
       width: 40,
       height: 28,
       decoration: BoxDecoration(
-        color: kind == _WalletKind.applePay ? Colors.black : Colors.white,
+        color: Colors.black,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: Colors.black.withValues(alpha: 0.18),
@@ -860,9 +859,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
         ),
       ),
       alignment: Alignment.center,
-      child: kind == _WalletKind.applePay
-          ? const Icon(Icons.apple, color: Colors.white, size: 18)
-          : SvgPicture.string(_svgGoogleG, width: 18, height: 18),
+      child: const Icon(Icons.apple, color: Colors.white, size: 18),
     );
   }
 
@@ -1229,15 +1226,17 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : Builder(builder: (context) {
-                          // Show Google Pay only on Android, Apple Pay only
-                          // on iOS — those are the only platforms where the
-                          // respective wallet actually surfaces inside
-                          // PaymentSheet, so listing the wrong one would
-                          // mislead the user.
-                          final wallets = <_WalletKind>[
-                            if (!kIsWeb && Platform.isAndroid) _WalletKind.googlePay,
-                            if (!kIsWeb && Platform.isIOS) _WalletKind.applePay,
-                          ];
+                          // La lista muestra solo lo que de verdad esta
+                          // guardado. La fila informativa del wallet se veia
+                          // como un medio de pago guardado (en iPhone, como un
+                          // Apple Pay repetido junto al guardado; feedback de
+                          // la prueba de la 1.0.19) y no hacia nada. El boton
+                          // de Google Pay / Apple Pay sigue apareciendo al
+                          // donar. Queda solo en iPhone sin "Agregar Apple
+                          // Pay" (builds sin merchant id, como dev).
+                          final showApplePayInfo = !kIsWeb &&
+                              Platform.isIOS &&
+                              !StripeService.canSaveApplePay;
                           return RefreshIndicator(
                             // silent:true so RefreshIndicator's own spinner is
                             // the only loading affordance — flipping _loading
@@ -1249,7 +1248,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                             child: ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          itemCount: _cards.length + wallets.length,
+                          itemCount: _cards.length + (showApplePayInfo ? 1 : 0),
                           separatorBuilder: (_, _) => Divider(
                             height: 18,
                             thickness: 1,
@@ -1259,7 +1258,7 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
                           ),
                           itemBuilder: (context, index) {
                             if (index >= _cards.length) {
-                              return _buildWalletTile(wallets[index - _cards.length]);
+                              return _buildApplePayInfoTile();
                             }
                             final card = _cards[index];
                             final pmId = card['id'] as String;
@@ -1348,25 +1347,19 @@ class _SavedCardsScreenState extends ConsumerState<SavedCardsScreen> {
   }
 }
 
-enum _WalletKind { googlePay, applePay }
-
-/// Detail page shown when the donor taps the Google Pay / Apple Pay row in
-/// Métodos de pago. Mirrors the simple Uber/Stripe-style explainer: title,
-/// big wallet badge in the top-right, body copy describing how the wallet
-/// works in this app + the auto-empty caveat.
-class _WalletInfoPage extends StatelessWidget {
-  const _WalletInfoPage({required this.kind});
-
-  final _WalletKind kind;
+/// Detail page shown when the donor taps the Apple Pay row in Métodos de
+/// pago. Mirrors the simple Uber/Stripe-style explainer: title, big wallet
+/// badge in the top-right, body copy describing how Apple Pay works in this
+/// app + the auto-empty caveat.
+class _ApplePayInfoPage extends StatelessWidget {
+  const _ApplePayInfoPage();
 
   @override
   Widget build(BuildContext context) {
     final tr = S.of(context);
     final cs = Theme.of(context).colorScheme;
-    final title = kind == _WalletKind.applePay ? 'Apple Pay' : 'Google Pay';
-    final body = kind == _WalletKind.applePay
-        ? tr.walletApplePayBody
-        : tr.walletGooglePayBody;
+    const title = 'Apple Pay';
+    final body = tr.walletApplePayBody;
     return Scaffold(
       appBar: AppBar(
         // The Métodos de pago shell already renders a back arrow above this
@@ -1405,9 +1398,7 @@ class _WalletInfoPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTokens.border),
                     ),
-                    child: kind == _WalletKind.applePay
-                        ? const Icon(Icons.apple, color: Colors.black, size: 32)
-                        : SvgPicture.string(_svgGoogleG, width: 32, height: 32),
+                    child: const Icon(Icons.apple, color: Colors.black, size: 32),
                   ),
                 ],
               ),
@@ -1427,14 +1418,3 @@ class _WalletInfoPage extends StatelessWidget {
     );
   }
 }
-
-/// Official multi-color Google "G" mark — yellow / red / green / blue arcs.
-/// Used inside the Google Pay row badge in the saved-cards list.
-const String _svgGoogleG = '''
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
-  <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
-  <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
-  <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
-</svg>
-''';
