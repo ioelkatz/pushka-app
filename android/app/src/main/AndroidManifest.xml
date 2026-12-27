@@ -84,7 +84,21 @@
 
                  Cada host de aca tiene que servir /.well-known/assetlinks.json
                  con el SHA-256 de Play App Signing, y tiene que coincidir con
-                 _trustedHttpsHosts de lib/core/deep_link_handler.dart. -->
+                 _trustedHttpsHosts de lib/core/deep_link_handler.dart.
+
+                 ⚠️ 2026-12-27: un host que NO RESUELVE rompe la verificacion
+                 de TODOS los demas. Estaba declarado
+                 `www.app.jabadencampus.com`, que nunca existio en el DNS —
+                 es un "www" delante de un subdominio, algo que nadie escribe.
+                 Play Console lo mostraba como "1 dominio no verificado" y
+                 avisaba, con sus palabras, que "esto afecta a todos los
+                 vinculos directos": los cinco hosts viven en el mismo
+                 intent-filter con autoVerify, asi que caen juntos.
+
+                 Antes de agregar un host aca, comprobar que resuelve y que
+                 sirve el assetlinks:
+                   curl -s -o /dev/null -w "%{http_code}\n" \
+                     https://<host>/.well-known/assetlinks.json   # 200 -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -93,7 +107,6 @@
                 <data android:scheme="https" android:host="pushka-pwa.web.app" android:pathPrefix="/join/"/>
                 <data android:scheme="https" android:host="pushka-pwa.firebaseapp.com" android:pathPrefix="/join/"/>
                 <data android:scheme="https" android:host="app.jabadencampus.com" android:pathPrefix="/join/"/>
-                <data android:scheme="https" android:host="www.app.jabadencampus.com" android:pathPrefix="/join/"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
