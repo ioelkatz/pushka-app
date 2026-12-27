@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jabad en Campus — Pushka</title>
+<meta name="description" content="La pushka de Jabad en Campus. Descarga la app para dar tzedaká desde tu teléfono.">
+<link rel="icon" href="data:,">
+
+<!--
+  ============================================================================
+  Que es esto y por que reemplazo a la app web
+  ============================================================================
+  Hasta diciembre de 2026 este dominio servia la PWA: la app entera compilada
+  a web. Se dejo de usar por dos razones que se midieron, no se supusieron:
+
+  1. Nadie entraba. El pico de descarga de los cinco sitios del proyecto en
+     una semana fue 2.4 MB, que es como mucho UNA carga de la app web.
+  2. Estaba cuatro versiones atras (1.0.15 de octubre contra 1.0.19), porque
+     se desplegaba a mano y no era parte de ninguna rutina de version. Servia
+     un apple-app-site-association con un placeholder Y con el bundle de
+     Android, asi que los universal links de iOS estaban rotos en el dominio
+     de marca sin que nadie lo notara.
+
+  ============================================================================
+  Por que el dominio NO se puede apagar
+  ============================================================================
+  `app.jabadencampus.com` esta escrito adentro de apps que ya estan
+  instaladas en telefonos ajenos, y eso no se puede retirar:
+
+  - AndroidManifest.xml: intent-filter de App Links sobre /join/
+  - ios/Runner/Runner.entitlements: applinks:app.jabadencampus.com
+  - stripe_service.dart: `managementUrl` del pago recurrente de Apple Pay.
+    Apple le muestra esta direccion al donante en Wallet para administrar su
+    donacion. Su definicion textual: "A URL to a web page where the user can
+    update or delete the payment method for the recurring payment."
+  - firebase.json: el redirect de /join/:slug apunta aca
+
+  Por eso el dominio sigue vivo sirviendo tres cosas chicas que no se rompen
+  nunca: los dos archivos de .well-known y esta pagina.
+-->
+
+<style>
+  :root{
+    --rosado:#F82D4A; --verde:#05806E; --gris:#D3D3D3;
+    --tinta:#0F172A; --suave:#64748B;
+    --fondo:#F6F7F9; --tarjeta:#FFFFFF; --linea:#E2E8F0;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  /* El fondo se separa de las tarjetas un 7% de luminosidad. Menos que eso
+     desaparece en monitores de poco contraste. */
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    --tinta:#E6EAF0; --suave:#95A1B2; --fondo:#0D1117; --tarjeta:#161C24;
+    --linea:#2A323D; color-scheme:dark; } }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--fondo); color:var(--tinta); font-family:var(--sans);
+    line-height:1.6; padding:32px 16px 56px;
+  }
+  .hoja{max-width:460px; margin:0 auto}
+
+  .galon{height:6px; border-radius:3px; margin-bottom:28px; background:
+    linear-gradient(90deg, var(--rosado) 0 33%, var(--gris) 33% 66%, var(--verde) 66% 100%);}
+
+  h1{font-size:26px; line-height:1.25; font-weight:800; margin:0 0 10px; letter-spacing:-.4px}
+  h2{font-size:17px; font-weight:700; margin:0 0 8px}
+  p{margin:0 0 14px}
+  .suave{color:var(--suave); font-size:15px}
+
+  .tarjeta{
+    background:var(--tarjeta); border:1px solid var(--linea);
+    border-radius:14px; padding:22px; margin-bottom:18px;
+  }
+
+  .codigo{
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:30px;
+    font-weight:700; letter-spacing:3px; color:var(--verde);
+    text-align:center; padding:16px 10px; margin:4px 0 6px;
+    background:var(--fondo); border:1px solid var(--linea); border-radius:12px;
+    word-break:break-all;
+  }
+
+  .btn{
+    display:block; text-align:center; text-decoration:none; font-weight:700;
+    font-size:16px; padding:15px 18px; border-radius:12px; margin-bottom:10px;
+    border:1px solid transparent;
+  }
+  .btn-verde{background:var(--verde); color:#fff}
+  .btn-linea{background:var(--tarjeta); color:var(--verde); border-color:var(--verde)}
+
+  .aviso{
+    border-left:3px solid var(--rosado); border-radius:0 8px 8px 0;
+    background:var(--tarjeta); padding:14px 16px; font-size:15px; color:var(--suave);
+  }
+  .aviso strong{color:var(--tinta)}
+
+  ol{margin:0; padding-left:20px}
+  ol li{margin-bottom:6px}
+
+  footer{margin-top:26px; text-align:center; font-size:13px; color:var(--suave)}
+  footer a{color:var(--suave)}
+</style>
+</head>
+<body>
+<div class="hoja" id="hoja"></div>
+
+<script>
+(function () {
+  // ==========================================================================
+  // ⚠️ CUANDO APRUEBEN LA APP EN APP STORE, PONER EL ID ACA Y NADA MAS.
+  // Sale de App Store Connect, en la URL de la ficha: .../app/id1234567890
+  // Mientras valga null, a quien entre desde un iPhone NO se le muestra un
+  // boton roto: se le explica que todavia no salio y como escribirle al Rab.
+  // Se deja null a proposito. Un placeholder que parece una URL valida es lo
+  // que rompio el apple-app-site-association de este mismo dominio durante
+  // meses sin que nadie lo viera.
+  // ==========================================================================
+  var ID_APP_STORE = null;
+
+  var PLAY = 'https://play.google.com/store/apps/details?id=com.pushka.app';
+  var WHATSAPP = 'https://wa.me/19732238182';
+
+  var ua = navigator.userAgent || '';
+  var esIphone = /iPad|iPhone|iPod/.test(ua)
+    || (ua.indexOf('Mac') > -1 && 'ontouchend' in document);
+  var esAndroid = /Android/.test(ua);
+
+  // /join/<codigo> es la unica ruta con significado. Cualquier otra —la raiz,
+  // y las /donation-success y /donation-cancel que quedaron declaradas en el
+  // AASA— cae en la pagina general.
+  var m = location.pathname.match(/^\/join\/([A-Za-z0-9-]{1,32})\/?$/);
+  var codigo = m ? m[1].toUpperCase() : null;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+    });
+  }
+
+  function botones() {
+    var h = '';
+    if (!esIphone) {
+      h += '<a class="btn btn-verde" href="' + PLAY + '">Descargar para Android</a>';
+    }
+    if (esIphone) {
+      if (ID_APP_STORE) {
+        h += '<a class="btn btn-verde" href="https://apps.apple.com/app/id'
+          + ID_APP_STORE + '">Descargar para iPhone</a>';
+      } else {
+        h += '<div class="aviso"><strong>Para iPhone todavía no está lista.</strong> '
+          + 'Está en revisión de Apple. Si quieres que te avisemos en cuanto salga, '
+          + '<a href="' + WHATSAPP + '">escríbele al Rab por WhatsApp</a>.</div>';
+      }
+    }
+    if (!esIphone && !esAndroid && ID_APP_STORE) {
+      h += '<a class="btn btn-linea" href="https://apps.apple.com/app/id'
+        + ID_APP_STORE + '">Descargar para iPhone</a>';
+    }
+    return h;
+  }
+
+  var h = '<div class="galon"></div>';
+
+  if (codigo) {
+    h += '<h1>Te invitaron a Jabad en Campus</h1>'
+      + '<p class="suave">Descarga la app y escribe este código cuando te lo pida.</p>'
+      + '<div class="tarjeta">'
+      + '<div class="codigo">' + esc(codigo) + '</div>'
+      + '<p class="suave" style="text-align:center;margin:0">Anótalo o toma una captura.</p>'
+      + '</div>'
+      + botones();
+  } else {
+    h += '<h1>Pushka de Jabad en Campus</h1>'
+      + '<p class="suave">Tu alcancía de tzedaká, en el teléfono. '
+      + 'Juntas durante la semana y donas cuando quieras.</p>'
+      + '<div class="tarjeta">' + botones() + '</div>'
+      + '<div class="tarjeta">'
+      + '<h2>¿Tienes una donación mensual?</h2>'
+      + '<p class="suave">Para cambiar la tarjeta o cancelarla, abre la app y entra a '
+      + 'Configuración, luego a donaciones recurrentes. Desde ahí puedes modificarla '
+      + 'o darla de baja cuando quieras.</p>'
+      + '<p class="suave" style="margin:0">Si no puedes entrar a la app, '
+      + '<a href="' + WHATSAPP + '">escríbele al Rab por WhatsApp</a> y la damos de baja.</p>'
+      + '</div>';
+  }
+
+  h += '<footer>Jym Inc · <a href="https://pushka-app-ioel.web.app/privacy">Privacidad</a>'
+    + ' · <a href="https://pushka-app-ioel.web.app/terms">Términos</a></footer>';
+
+  document.getElementById('hoja').innerHTML = h;
+})();
+</script>
+</body>
+</html>
