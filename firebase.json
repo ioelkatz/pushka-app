@@ -1,35 +1,64 @@
 {
-  "functions": {"source": "functions"},
-  "firestore": {"rules": "firestore.rules", "indexes": "firestore.indexes.json"},
-  "storage": {"rules": "storage.rules"},
+  "functions": {
+    "source": "functions"
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "hosting": [
     {
       "target": "assetlinks",
       "public": "public",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "cleanUrls": true,
       "trailingSlash": false,
       "headers": [
         {
           "source": "/.well-known/**",
           "headers": [
-            { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=86400" }
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400, s-maxage=86400"
+            }
           ]
         },
         {
           "//": "apple-app-site-association has NO file extension. Without an explicit Content-Type, Firebase Hosting serves it as application/octet-stream and iOS silently rejects the file (Universal Links stop working). Force application/json.",
           "source": "/.well-known/apple-app-site-association",
           "headers": [
-            { "key": "Content-Type", "value": "application/json" },
-            { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=86400" }
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400, s-maxage=86400"
+            }
           ]
         },
         {
           "source": "**/*.html",
           "headers": [
-            { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300" },
-            { "key": "X-Content-Type-Options", "value": "nosniff" },
-            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=300, s-maxage=300"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
           ]
         }
       ],
@@ -45,113 +74,117 @@
     {
       "target": "landing",
       "public": "landing",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "cleanUrls": true,
       "trailingSlash": false,
       "headers": [
         {
           "source": "**/*.html",
           "headers": [
-            { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300" },
-            { "key": "X-Content-Type-Options", "value": "nosniff" },
-            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=300, s-maxage=300"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
           ]
         },
         {
           "source": "**/*.@(png|jpg|jpeg|svg|ico|webp)",
           "headers": [
-            { "key": "Cache-Control", "value": "public, max-age=86400" }
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400"
+            }
           ]
         },
         {
           "//": "APK sideload de /instalar/. Content-Type explícito para que Chrome lo trate como instalable (sin esto Firebase puede servirlo como octet-stream y el instalador de Android no lo reconoce). no-store para que un APK viejo cacheado no se sirva después de subir una versión nueva con el mismo nombre.",
           "source": "**/*.apk",
           "headers": [
-            { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
-            { "key": "Cache-Control", "value": "no-store" }
+            {
+              "key": "Content-Type",
+              "value": "application/vnd.android.package-archive"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-store"
+            }
           ]
         }
       ]
     },
     {
+      "//": "Sitio estatico. Hasta diciembre de 2026 aca vivia la PWA (la app entera compilada a web). Se reemplazo porque nadie la usaba —2.4 MB de descarga en el dia pico de la semana, entre los CINCO sitios del proyecto— y porque al desplegarse a mano quedo cuatro versiones atras sirviendo un apple-app-site-association roto. El dominio NO se puede apagar: esta escrito adentro de apps ya instaladas (intent-filter de Android, entitlements de iOS y el managementUrl del pago recurrente de Apple Pay). Sirve los dos archivos de .well-known y una pagina. Ya NO hace falta `flutter build web` para desplegar esto.",
       "target": "pwa",
-      "public": "build/web",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "public": "sitio",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "cleanUrls": true,
       "trailingSlash": false,
       "headers": [
         {
-          "source": "**/*.@(js|css|woff2|png|jpg|jpeg|webp|svg|ico)",
-          "headers": [
-            { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-          ]
-        },
-        {
           "source": "**/*.html",
           "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-            { "key": "X-Content-Type-Options", "value": "nosniff" },
-            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=300, s-maxage=300"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            }
           ]
         },
         {
-          "source": "/",
+          "//": "Sin extension: sin Content-Type explicito Firebase lo sirve como octet-stream y iOS rechaza la asociacion en silencio.",
+          "source": "/.well-known/apple-app-site-association",
           "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-            { "key": "X-Content-Type-Options", "value": "nosniff" },
-            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=3600"
+            }
           ]
         },
         {
-          "source": "/get",
+          "source": "/.well-known/assetlinks.json",
           "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-            { "key": "X-Content-Type-Options", "value": "nosniff" },
-            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-          ]
-        },
-        {
-          "source": "/main.dart.js",
-          "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-          ]
-        },
-        {
-          "source": "/flutter_bootstrap.js",
-          "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-          ]
-        },
-        {
-          "source": "/flutter.js",
-          "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-          ]
-        },
-        {
-          "source": "/flutter_service_worker.js",
-          "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-          ]
-        },
-        {
-          "source": "/firebase-messaging-sw.js",
-          "headers": [
-            { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-            { "key": "Service-Worker-Allowed", "value": "/" }
-          ]
-        },
-        {
-          "source": "/manifest.json",
-          "headers": [
-            { "key": "Cache-Control", "value": "public, max-age=3600" }
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=3600"
+            }
           ]
         }
       ],
       "rewrites": [
         {
-          "//": "Round-6 audit MEDIUM fix: previous rewrite was **  → /index.html which served HTML as a response for missing .js/.wasm/.map (browsers logged 'MIME type mismatch' and Flutter web crashed silently). Now exclude common asset extensions so 404s stay 404 while SPA routes (with no extension) still hit index.html.",
-          "source": "!/@(**\\.js|**\\.wasm|**\\.map|**\\.png|**\\.jpg|**\\.jpeg|**\\.gif|**\\.svg|**\\.webp|**\\.ico|**\\.woff|**\\.woff2|**\\.ttf|**\\.otf|**\\.mp3|**\\.mp4|**\\.pdf|**\\.txt|**\\.xml|**\\.json)",
+          "//": "Todo a la pagina, que decide que mostrar segun la ruta (/join/<codigo> o cualquier otra). Firebase sirve los archivos que EXISTEN antes de aplicar el rewrite, asi que los dos .well-known se siguen sirviendo tal cual. Se puede usar ** a secas porque este sitio no tiene assets: con la PWA habia que excluir .js y .wasm o el navegador recibia HTML y fallaba en silencio.",
+          "source": "**",
           "destination": "/index.html"
         }
       ]

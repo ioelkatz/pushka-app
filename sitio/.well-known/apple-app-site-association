@@ -1,0 +1,18 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["PB777BVGBV.com.jabadencampus.pushka"],
+        "components": [
+          { "/": "/join/*", "comment": "Deep link to join a tenant via slug" },
+          { "/": "/donation-success*", "comment": "Post-checkout redirect from Stripe" },
+          { "/": "/donation-cancel*", "comment": "Cancelled-checkout redirect from Stripe" },
+          { "/": "/get*", "comment": "Universal Links entry point (open app or install prompt)" }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["PB777BVGBV.com.jabadencampus.pushka"]
+  }
+}
